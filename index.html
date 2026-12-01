@@ -106,7 +106,7 @@ nav{display:flex;background:rgba(17,17,23,.92);backdrop-filter:blur(20px);border
 
 /* animation box */
 .anim-box{width:100%;max-width:320px;aspect-ratio:1;border-radius:28px;background:var(--card);border:1px solid var(--border);position:relative;overflow:hidden;flex-shrink:0}
-.anim-box canvas{position:absolute;inset:0;width:100%;height:100%}
+#anim-svg{width:100%;height:100%;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .anim-label{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border-radius:50px;padding:4px 14px;font-size:12px;color:var(--txt2);white-space:nowrap}
 
 /* counters */
@@ -238,7 +238,7 @@ nav{display:flex;background:rgba(17,17,23,.92);backdrop-filter:blur(20px);border
 
   <div class="wk-body">
     <div class="anim-box">
-      <canvas id="anim-cv"></canvas>
+      <div id="anim-svg"></div>
       <div class="anim-label" id="anim-label"></div>
     </div>
 
@@ -331,21 +331,21 @@ nav{display:flex;background:rgba(17,17,23,.92);backdrop-filter:blur(20px);border
 // ════════════════════════════════
 const EX = [
   { id:'pu', name:'Отжимания',      icon:'💪', color:'#7B61FF', sets:3, reps:10, rest:40, timed:false,
-    muscles:'Грудь · Трицепс · Плечи', draw:drawPushup },
+    muscles:'Грудь · Трицепс · Плечи' },
   { id:'sq', name:'Приседания',     icon:'🦵', color:'#FF4D8D', sets:3, reps:15, rest:40, timed:false,
-    muscles:'Квадрицепс · Ягодицы · Пресс', draw:drawSquat },
+    muscles:'Квадрицепс · Ягодицы · Пресс' },
   { id:'pl', name:'Планка',         icon:'🛡️', color:'#22c55e', sets:3, reps:30, rest:30, timed:true,
-    muscles:'Кор · Спина · Баланс', draw:drawPlank },
+    muscles:'Кор · Спина · Баланс' },
   { id:'jj', name:'Прыжки Джека',   icon:'⭐', color:'#eab308', sets:3, reps:20, rest:30, timed:false,
-    muscles:'Кардио · Всё тело', draw:drawJJ },
+    muscles:'Кардио · Всё тело' },
   { id:'lu', name:'Выпады',         icon:'🏃', color:'#f97316', sets:3, reps:12, rest:40, timed:false,
-    muscles:'Ноги · Баланс · Ягодицы', draw:drawLunge },
+    muscles:'Ноги · Баланс · Ягодицы' },
   { id:'cr', name:'Скручивания',    icon:'🎯', color:'#06b6d4', sets:3, reps:15, rest:30, timed:false,
-    muscles:'Пресс · Кор', draw:drawCrunch },
+    muscles:'Пресс · Кор' },
   { id:'bu', name:'Берпи',          icon:'🔥', color:'#ef4444', sets:3, reps:8,  rest:50, timed:false,
-    muscles:'Всё тело · Кардио', draw:drawBurpee },
+    muscles:'Всё тело · Кардио' },
   { id:'mt', name:'Горная тропа',   icon:'⛰️', color:'#8b5cf6', sets:3, reps:30, rest:30, timed:true,
-    muscles:'Кардио · Пресс · Ноги', draw:drawMountain },
+    muscles:'Кардио · Пресс · Ноги' },
 ];
 
 // ════════════════════════════════
@@ -358,279 +358,545 @@ function save(){ localStorage.setItem('fg2', JSON.stringify(DB)); }
 let S = {}; // workout session
 
 // ════════════════════════════════
-//  CANVAS ANIMATION ENGINE
+//  SVG ANIMATION ENGINE
 // ════════════════════════════════
-let cv, ctx, animRAF, animT=0, animEx=null;
-
-function initCanvas(){
-  cv = document.getElementById('anim-cv');
-  const box = cv.parentElement.getBoundingClientRect();
-  const dpr = window.devicePixelRatio||1;
-  cv.width  = box.width  * dpr;
-  cv.height = box.height * dpr;
-  cv.style.width  = box.width  + 'px';
-  cv.style.height = box.height + 'px';
-  ctx = cv.getContext('2d');
-  ctx.scale(dpr, dpr);
-}
-
 function startAnim(ex){
-  animEx = ex;
-  animT = 0;
-  cancelAnimationFrame(animRAF);
-  function loop(){
-    animT += 0.025;
-    const w = cv.width / (window.devicePixelRatio||1);
-    const h = cv.height / (window.devicePixelRatio||1);
-    ctx.clearRect(0,0,w,h);
-    drawBg(ctx,w,h,ex.color);
-    ex.draw(ctx, w, h, animT, ex.color);
-    animRAF = requestAnimationFrame(loop);
-  }
-  loop();
+  const container = document.getElementById('anim-svg');
+  container.innerHTML = SVG_ANIMS[ex.id] ? SVG_ANIMS[ex.id](ex.color) : '';
 }
 
-function stopAnim(){ cancelAnimationFrame(animRAF); }
-
-function drawBg(c, w, h, color){
-  // subtle radial glow
-  const grd = c.createRadialGradient(w/2,h/2,10, w/2,h/2,w*.6);
-  grd.addColorStop(0, hexA(color,.12));
-  grd.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = grd;
-  c.fillRect(0,0,w,h);
-  // floor
-  c.strokeStyle = 'rgba(255,255,255,.08)';
-  c.lineWidth = 1.5;
-  c.setLineDash([6,8]);
-  c.beginPath(); c.moveTo(w*.1, h*.82); c.lineTo(w*.9, h*.82); c.stroke();
-  c.setLineDash([]);
+function stopAnim(){
+  const container = document.getElementById('anim-svg');
+  if(container) container.innerHTML = '';
 }
 
-function hexA(hex, a){
-  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
-  return `rgba(${r},${g},${b},${a})`;
+// ─ SVG helpers ─
+function svgWrap(id, color, bgContent, figureContent, styleContent){
+  const sid = id;
+  return `<svg viewBox="0 0 220 240" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:280px;max-height:280px">
+  <defs>
+    <radialGradient id="bg-${sid}" cx="50%" cy="60%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-${sid}" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="shadow-${sid}" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="${color}" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="220" height="240" fill="url(#bg-${sid})"/>
+  ${bgContent}
+  <style>${styleContent}</style>
+  <g filter="url(#shadow-${sid})">${figureContent}</g>
+</svg>`;
 }
-
-// ─ Stick figure helpers ─
-function stick(c, color, joints, bones, r=7){
-  // glow pass
-  c.save();
-  c.shadowColor = color;
-  c.shadowBlur = 18;
-  c.strokeStyle = hexA(color,.5);
-  c.lineWidth = 10;
-  c.lineCap = 'round';
-  bones.forEach(([a,b])=>{
-    c.beginPath(); c.moveTo(joints[a][0],joints[a][1]); c.lineTo(joints[b][0],joints[b][1]); c.stroke();
-  });
-  c.restore();
-  // solid pass
-  c.strokeStyle = color;
-  c.lineWidth = 6;
-  c.lineCap = 'round';
-  bones.forEach(([a,b])=>{
-    c.beginPath(); c.moveTo(joints[a][0],joints[a][1]); c.lineTo(joints[b][0],joints[b][1]); c.stroke();
-  });
-  // head
-  c.save();
-  c.shadowColor = color; c.shadowBlur = 20;
-  c.fillStyle = color;
-  c.beginPath(); c.arc(joints[0][0], joints[0][1], r, 0, Math.PI*2); c.fill();
-  c.restore();
-}
-
-// ease
-const ease = t => -(Math.cos(Math.PI*t)-1)/2;
-const wave = (t, speed=1) => Math.sin(t * speed * Math.PI * 2);
-const ping = (t, speed=1) => (Math.sin(t * speed * Math.PI * 2)+1)/2; // 0..1
 
 // ─ PUSHUP ─
-function drawPushup(c, w, h, t, color){
-  const phase = ping(t, .6);
-  const y0 = h*.72;
-  const dip = phase * 28;
-  const cx = w*.5;
-  const j = {
-    head: [cx+32, y0-dip-50],
-    neck: [cx+22, y0-dip-36],
-    hip:  [cx-28, y0-10],
-    kl:   [cx-14, y0],
-    kr:   [cx-42, y0],
-    al:   [cx+10, y0-dip-20],
-    ar:   [cx+34, y0-dip-20],
-    fl:   [cx+16, y0],
-    fr:   [cx+52, y0],
-  };
-  // shadow
-  c.fillStyle = hexA(color,.12);
-  c.beginPath(); c.ellipse(cx+10, y0+4, 55, 6, 0, 0, Math.PI*2); c.fill();
-  stick(c, color, j, [['head','neck'],['neck','hip'],['hip','kl'],['hip','kr'],['neck','al'],['neck','ar'],['al','fl'],['ar','fr']], 7);
-}
+const SVG_ANIMS = {
+  pu: (color) => {
+    const sid = 'pu';
+    return `<svg viewBox="0 0 260 200" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:300px;max-height:240px">
+  <defs>
+    <radialGradient id="bg-pu" cx="50%" cy="70%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-pu" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="260" height="200" fill="url(#bg-pu)"/>
+  <!-- floor line -->
+  <line x1="30" y1="162" x2="230" y2="162" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .pu-upper { animation: pu-dip 1.6s ease-in-out infinite; transform-origin: 190px 155px; }
+    @keyframes pu-dip {
+      0%,100% { transform: translateY(0px); }
+      50% { transform: translateY(26px); }
+    }
+    .pu-shadow { animation: pu-shadow 1.6s ease-in-out infinite; transform-origin: 150px 162px; }
+    @keyframes pu-shadow {
+      0%,100% { opacity: 0.3; transform: scaleX(1); }
+      50% { opacity: 0.5; transform: scaleX(0.85); }
+    }
+  </style>
+  <!-- shadow -->
+  <ellipse class="pu-shadow" cx="150" cy="164" rx="80" ry="7" fill="${color}" opacity="0.3"/>
+  <!-- body group that dips -->
+  <g class="pu-upper" filter="url(#glow-pu)">
+    <!-- head -->
+    <circle cx="210" cy="118" r="20" fill="${color}"/>
+    <!-- neck -->
+    <rect x="190" y="133" width="12" height="10" rx="5" fill="${color}"/>
+    <!-- torso horizontal -->
+    <rect x="100" y="128" width="98" height="22" rx="11" fill="${color}"/>
+    <!-- left upper arm (forward) -->
+    <rect x="176" y="140" width="18" height="32" rx="9" fill="${color}" transform="rotate(-75 185 142)"/>
+    <!-- left forearm -->
+    <rect x="176" y="155" width="16" height="28" rx="8" fill="${color}" transform="rotate(-15 184 162)"/>
+    <!-- right upper arm -->
+    <rect x="124" y="140" width="18" height="32" rx="9" fill="${color}" transform="rotate(-75 133 142)"/>
+    <!-- right forearm -->
+    <rect x="118" y="154" width="16" height="28" rx="8" fill="${color}" transform="rotate(-15 126 160)"/>
+    <!-- hands (ground contact) -->
+    <ellipse cx="167" cy="162" rx="10" ry="7" fill="${color}"/>
+    <ellipse cx="110" cy="162" rx="10" ry="7" fill="${color}"/>
+  </g>
+  <!-- legs stay on floor -->
+  <g filter="url(#glow-pu)">
+    <!-- left thigh -->
+    <rect x="80" y="140" width="22" height="40" rx="11" fill="${color}" transform="rotate(-8 91 155)"/>
+    <!-- right thigh -->
+    <rect x="52" y="140" width="22" height="40" rx="11" fill="${color}" transform="rotate(-8 63 155)"/>
+    <!-- feet -->
+    <ellipse cx="84" cy="162" rx="12" ry="7" fill="${color}"/>
+    <ellipse cx="56" cy="162" rx="12" ry="7" fill="${color}"/>
+  </g>
+</svg>`;
+  },
 
-// ─ SQUAT ─
-function drawSquat(c, w, h, t, color){
-  const phase = ping(t, .55);
-  const sq = phase * 36;
-  const cx = w*.5, cy = h*.35;
-  const j = {
-    head: [cx,    cy],
-    neck: [cx,    cy+20],
-    hip:  [cx,    cy+70+sq*.3],
-    kl:   [cx-22, cy+105+sq],
-    kr:   [cx+22, cy+105+sq],
-    fl:   [cx-14, cy+145+sq*.4],
-    fr:   [cx+14, cy+145+sq*.4],
-    al:   [cx-28, cy+40+sq*.2],
-    ar:   [cx+28, cy+40+sq*.2],
-    wl:   [cx-36, cy+70+sq*.5],
-    wr:   [cx+36, cy+70+sq*.5],
-  };
-  c.fillStyle = hexA(color,.12);
-  c.beginPath(); c.ellipse(cx, h*.82+2, 30, 5, 0, 0, Math.PI*2); c.fill();
-  stick(c, color, j, [['head','neck'],['neck','hip'],['hip','kl'],['kl','fl'],['hip','kr'],['kr','fr'],['neck','al'],['al','wl'],['neck','ar'],['ar','wr']], 7);
-}
+  // ─ SQUAT ─
+  sq: (color) => `<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:260px;max-height:300px">
+  <defs>
+    <radialGradient id="bg-sq" cx="50%" cy="60%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-sq" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="200" height="240" fill="url(#bg-sq)"/>
+  <line x1="20" y1="216" x2="180" y2="216" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .sq-body { animation: sq-body 1.5s ease-in-out infinite; transform-origin: 100px 110px; }
+    @keyframes sq-body {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(30px); }
+    }
+    .sq-legs { animation: sq-legs 1.5s ease-in-out infinite; transform-origin: 100px 155px; }
+    @keyframes sq-legs {
+      0%,100% { transform: rotate(0deg) scaleY(1); }
+      50% { transform: rotate(0deg) scaleY(1.08); }
+    }
+    .sq-lthigh { animation: sq-lth 1.5s ease-in-out infinite; transform-origin: 82px 155px; }
+    @keyframes sq-lth {
+      0%,100% { transform: rotate(-8deg); }
+      50% { transform: rotate(-38deg); }
+    }
+    .sq-rthigh { animation: sq-rth 1.5s ease-in-out infinite; transform-origin: 118px 155px; }
+    @keyframes sq-rth {
+      0%,100% { transform: rotate(8deg); }
+      50% { transform: rotate(38deg); }
+    }
+    .sq-lshin { animation: sq-lsh 1.5s ease-in-out infinite; transform-origin: 78px 185px; }
+    @keyframes sq-lsh {
+      0%,100% { transform: rotate(5deg); }
+      50% { transform: rotate(-30deg); }
+    }
+    .sq-rshin { animation: sq-rsh 1.5s ease-in-out infinite; transform-origin: 122px 185px; }
+    @keyframes sq-rsh {
+      0%,100% { transform: rotate(-5deg); }
+      50% { transform: rotate(30deg); }
+    }
+    .sq-shadow { animation: sq-shadow 1.5s ease-in-out infinite; }
+    @keyframes sq-shadow {
+      0%,100% { rx:28; opacity:0.3; }
+      50% { rx:38; opacity:0.5; }
+    }
+  </style>
+  <ellipse class="sq-shadow" cx="100" cy="218" rx="28" ry="6" fill="${color}" opacity="0.3"/>
+  <g filter="url(#glow-sq)">
+    <!-- upper body moves down -->
+    <g class="sq-body">
+      <circle cx="100" cy="38" r="22" fill="${color}"/>
+      <rect x="78" y="62" width="44" height="52" rx="13" fill="${color}"/>
+      <!-- left arm -->
+      <rect x="54" y="66" width="18" height="44" rx="9" fill="${color}" transform="rotate(-18 63 88)"/>
+      <!-- right arm -->
+      <rect x="128" y="66" width="18" height="44" rx="9" fill="${color}" transform="rotate(18 137 88)"/>
+    </g>
+    <!-- legs animate independently -->
+    <rect class="sq-lthigh" x="72" y="112" width="22" height="44" rx="11" fill="${color}"/>
+    <rect class="sq-rthigh" x="106" y="112" width="22" height="44" rx="11" fill="${color}"/>
+    <rect class="sq-lshin" x="68" y="152" width="20" height="42" rx="10" fill="${color}"/>
+    <rect class="sq-rshin" x="112" y="152" width="20" height="42" rx="10" fill="${color}"/>
+    <!-- feet -->
+    <ellipse cx="80" cy="216" rx="16" ry="7" fill="${color}"/>
+    <ellipse cx="120" cy="216" rx="16" ry="7" fill="${color}"/>
+  </g>
+</svg>`,
 
-// ─ PLANK ─
-function drawPlank(c, w, h, t, color){
-  const sway = Math.sin(t * Math.PI * 2 * .4) * 3;
-  const cx = w*.5;
-  const y0 = h*.62 + sway;
-  const j = {
-    head: [cx+70, y0-14],
-    neck: [cx+56, y0-6],
-    hip:  [cx-20, y0+4],
-    kl:   [cx-20, y0+28],
-    kr:   [cx-32, y0+28],
-    fl:   [cx+56, y0+22],
-    fr:   [cx+44, y0+22],
-    al:   [cx+30, y0+5],
-    ar:   [cx+15, y0+5],
-  };
-  c.fillStyle = hexA(color,.12);
-  c.beginPath(); c.ellipse(cx+10, h*.82+4, 70, 7, 0, 0, Math.PI*2); c.fill();
-  // pulsing ring
-  const pScale = 1 + Math.sin(t*Math.PI*2*.6)*.04;
-  c.save(); c.translate(cx, y0+8); c.scale(pScale,pScale);
-  c.strokeStyle = hexA(color,.2); c.lineWidth=20; c.setLineDash([2,8]);
-  c.beginPath(); c.arc(0,0,65,0,Math.PI*2); c.stroke(); c.setLineDash([]);
-  c.restore();
-  stick(c, color, j, [['head','neck'],['neck','hip'],['hip','kl'],['hip','kr'],['neck','al'],['neck','ar'],['al','fl'],['ar','fr']], 7);
-}
+  // ─ PLANK ─
+  pl: (color) => `<svg viewBox="0 0 280 180" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:320px;max-height:220px">
+  <defs>
+    <radialGradient id="bg-pl" cx="50%" cy="70%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-pl" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="280" height="180" fill="url(#bg-pl)"/>
+  <line x1="20" y1="148" x2="260" y2="148" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .pl-body { animation: pl-sway 2.4s ease-in-out infinite; transform-origin: 140px 115px; }
+    @keyframes pl-sway {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    .pl-pulse { animation: pl-pulse 2.4s ease-in-out infinite; }
+    @keyframes pl-pulse {
+      0%,100% { opacity: 0.12; r: 90; }
+      50% { opacity: 0.22; r: 96; }
+    }
+  </style>
+  <!-- pulsing halo -->
+  <circle class="pl-pulse" cx="140" cy="115" r="90" fill="${color}" opacity="0.12"/>
+  <ellipse cx="140" cy="150" rx="110" ry="8" fill="${color}" opacity="0.25"/>
+  <g class="pl-body" filter="url(#glow-pl)">
+    <!-- head -->
+    <circle cx="232" cy="88" r="20" fill="${color}"/>
+    <!-- neck -->
+    <rect x="210" y="100" width="12" height="10" rx="5" fill="${color}"/>
+    <!-- torso -->
+    <rect x="90" y="100" width="128" height="22" rx="11" fill="${color}"/>
+    <!-- hips/glutes -->
+    <rect x="80" y="98" width="28" height="26" rx="10" fill="${color}"/>
+    <!-- upper arms (elbow support) -->
+    <rect x="192" y="112" width="18" height="34" rx="9" fill="${color}" transform="rotate(-80 201 115)"/>
+    <rect x="162" y="112" width="18" height="34" rx="9" fill="${color}" transform="rotate(-80 171 115)"/>
+    <!-- forearms on ground -->
+    <rect x="168" y="118" width="16" height="30" rx="8" fill="${color}" transform="rotate(0 176 133)"/>
+    <rect x="138" y="118" width="16" height="30" rx="8" fill="${color}" transform="rotate(0 146 133)"/>
+    <!-- elbows/hands -->
+    <ellipse cx="176" cy="148" rx="11" ry="7" fill="${color}"/>
+    <ellipse cx="146" cy="148" rx="11" ry="7" fill="${color}"/>
+    <!-- left leg -->
+    <rect x="52" y="104" width="34" height="22" rx="11" fill="${color}"/>
+    <!-- right leg -->
+    <rect x="22" y="104" width="34" height="22" rx="11" fill="${color}"/>
+    <!-- feet -->
+    <ellipse cx="56" cy="148" rx="12" ry="7" fill="${color}"/>
+    <ellipse cx="26" cy="148" rx="12" ry="7" fill="${color}"/>
+  </g>
+</svg>`,
 
-// ─ JUMPING JACKS ─
-function drawJJ(c, w, h, t, color){
-  const phase = ping(t, .9);
-  const cx = w*.5, cy = h*.22;
-  const spread = phase * 38;
-  const armUp = phase * 65;
-  const jump = Math.abs(Math.sin(t*Math.PI*.9*2)) * 12;
-  const j = {
-    head: [cx,       cy-jump],
-    neck: [cx,       cy+18-jump],
-    hip:  [cx,       cy+68-jump],
-    kl:   [cx-spread*.5, cy+108-jump],
-    kr:   [cx+spread*.5, cy+108-jump],
-    fl:   [cx-spread*.7, cy+148-jump],
-    fr:   [cx+spread*.7, cy+148-jump],
-    al:   [cx-spread*.4, cy+38-jump-armUp*.3],
-    ar:   [cx+spread*.4, cy+38-jump-armUp*.3],
-    wl:   [cx-spread*.7, cy+10-jump-armUp*.6],
-    wr:   [cx+spread*.7, cy+10-jump-armUp*.6],
-  };
-  c.fillStyle = hexA(color, .08 + phase*.12);
-  c.beginPath(); c.ellipse(cx, h*.82+3, 30+spread*.4, 5, 0, 0, Math.PI*2); c.fill();
-  stick(c, color, j, [['head','neck'],['neck','hip'],['hip','kl'],['kl','fl'],['hip','kr'],['kr','fr'],['neck','al'],['al','wl'],['neck','ar'],['ar','wr']], 7);
-}
+  // ─ JUMPING JACKS ─
+  jj: (color) => `<svg viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:240px;max-height:300px">
+  <defs>
+    <radialGradient id="bg-jj" cx="50%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-jj" x="-25%" y="-20%" width="150%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="200" height="250" fill="url(#bg-jj)"/>
+  <line x1="10" y1="225" x2="190" y2="225" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .jj-all { animation: jj-jump 0.9s ease-in-out infinite; transform-origin: 100px 130px; }
+    @keyframes jj-jump {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-16px); }
+    }
+    .jj-larm { animation: jj-larm 0.9s ease-in-out infinite; transform-origin: 86px 90px; }
+    @keyframes jj-larm {
+      0%,100% { transform: rotate(10deg); }
+      50% { transform: rotate(-95deg); }
+    }
+    .jj-rarm { animation: jj-rarm 0.9s ease-in-out infinite; transform-origin: 114px 90px; }
+    @keyframes jj-rarm {
+      0%,100% { transform: rotate(-10deg); }
+      50% { transform: rotate(95deg); }
+    }
+    .jj-lleg { animation: jj-lleg 0.9s ease-in-out infinite; transform-origin: 90px 160px; }
+    @keyframes jj-lleg {
+      0%,100% { transform: rotate(0deg); }
+      50% { transform: rotate(-28deg); }
+    }
+    .jj-rleg { animation: jj-rleg 0.9s ease-in-out infinite; transform-origin: 110px 160px; }
+    @keyframes jj-rleg {
+      0%,100% { transform: rotate(0deg); }
+      50% { transform: rotate(28deg); }
+    }
+    .jj-shadow { animation: jj-shadow 0.9s ease-in-out infinite; }
+    @keyframes jj-shadow {
+      0%,100% { rx: 22; opacity: 0.3; }
+      50% { rx: 36; opacity: 0.15; cy: 227; }
+    }
+  </style>
+  <ellipse class="jj-shadow" cx="100" cy="225" rx="22" ry="6" fill="${color}" opacity="0.3"/>
+  <g class="jj-all" filter="url(#glow-jj)">
+    <!-- head -->
+    <circle cx="100" cy="40" r="22" fill="${color}"/>
+    <!-- torso -->
+    <rect x="80" y="64" width="40" height="52" rx="12" fill="${color}"/>
+    <!-- left arm -->
+    <rect x="58" y="68" width="18" height="46" rx="9" fill="${color}" class="jj-larm"/>
+    <!-- right arm -->
+    <rect x="124" y="68" width="18" height="46" rx="9" fill="${color}" class="jj-rarm"/>
+    <!-- left leg -->
+    <rect x="72" y="114" width="22" height="52" rx="11" fill="${color}" class="jj-lleg"/>
+    <!-- right leg -->
+    <rect x="106" y="114" width="22" height="52" rx="11" fill="${color}" class="jj-rleg"/>
+    <!-- feet -->
+    <ellipse cx="84" cy="225" rx="14" ry="7" fill="${color}"/>
+    <ellipse cx="116" cy="225" rx="14" ry="7" fill="${color}"/>
+  </g>
+</svg>`,
 
-// ─ LUNGE ─
-function drawLunge(c, w, h, t, color){
-  const phase = ping(t, .55);
-  const dip = phase * 32;
-  const cx = w*.5, cy = h*.16;
-  const j = {
-    head: [cx,    cy],
-    neck: [cx,    cy+20],
-    hip:  [cx,    cy+68+dip*.3],
-    kf:   [cx+32, cy+108+dip],
-    ff:   [cx+58, cy+148+dip*.4],
-    kb:   [cx-32, cy+108+dip*.5],
-    fb:   [cx-20, cy+148],
-    al:   [cx-28, cy+40+dip*.2],
-    ar:   [cx+28, cy+40+dip*.2],
-  };
-  c.fillStyle = hexA(color,.1);
-  c.beginPath(); c.ellipse(cx+18, h*.82+3, 55, 6, 0, 0, Math.PI*2); c.fill();
-  stick(c, color, j, [['head','neck'],['neck','hip'],['hip','kf'],['kf','ff'],['hip','kb'],['kb','fb'],['neck','al'],['neck','ar']], 7);
-}
+  // ─ LUNGE ─
+  lu: (color) => `<svg viewBox="0 0 220 250" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:270px;max-height:300px">
+  <defs>
+    <radialGradient id="bg-lu" cx="50%" cy="60%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-lu" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="220" height="250" fill="url(#bg-lu)"/>
+  <line x1="10" y1="224" x2="210" y2="224" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .lu-body { animation: lu-dip 1.6s ease-in-out infinite; transform-origin: 110px 100px; }
+    @keyframes lu-dip {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(24px); }
+    }
+    .lu-fthigh { animation: lu-fth 1.6s ease-in-out infinite; transform-origin: 120px 148px; }
+    @keyframes lu-fth {
+      0%,100% { transform: rotate(14deg); }
+      50% { transform: rotate(28deg); }
+    }
+    .lu-fshin { animation: lu-fsh 1.6s ease-in-out infinite; transform-origin: 136px 182px; }
+    @keyframes lu-fsh {
+      0%,100% { transform: rotate(-14deg); }
+      50% { transform: rotate(-30deg); }
+    }
+    .lu-bthigh { animation: lu-bth 1.6s ease-in-out infinite; transform-origin: 96px 148px; }
+    @keyframes lu-bth {
+      0%,100% { transform: rotate(-16deg); }
+      50% { transform: rotate(-40deg); }
+    }
+    .lu-bshin { animation: lu-bsh 1.6s ease-in-out infinite; transform-origin: 86px 184px; }
+    @keyframes lu-bsh {
+      0%,100% { transform: rotate(60deg); }
+      50% { transform: rotate(80deg); }
+    }
+  </style>
+  <ellipse cx="118" cy="226" rx="60" ry="7" fill="${color}" opacity="0.25"/>
+  <g filter="url(#glow-lu)">
+    <g class="lu-body">
+      <!-- head -->
+      <circle cx="110" cy="38" r="22" fill="${color}"/>
+      <!-- torso -->
+      <rect x="88" y="62" width="44" height="56" rx="13" fill="${color}"/>
+      <!-- left arm (front, slightly forward) -->
+      <rect x="64" y="68" width="18" height="44" rx="9" fill="${color}" transform="rotate(-12 73 90)"/>
+      <!-- right arm (back) -->
+      <rect x="138" y="68" width="18" height="44" rx="9" fill="${color}" transform="rotate(12 147 90)"/>
+    </g>
+    <!-- front leg -->
+    <rect class="lu-fthigh" x="108" y="130" width="22" height="52" rx="11" fill="${color}"/>
+    <rect class="lu-fshin" x="118" y="176" width="20" height="48" rx="10" fill="${color}"/>
+    <!-- back leg -->
+    <rect class="lu-bthigh" x="88" y="130" width="22" height="52" rx="11" fill="${color}"/>
+    <rect class="lu-bshin" x="68" y="176" width="20" height="48" rx="10" fill="${color}"/>
+    <!-- feet -->
+    <ellipse cx="148" cy="224" rx="16" ry="7" fill="${color}"/>
+    <ellipse cx="72" cy="224" rx="14" ry="7" fill="${color}"/>
+  </g>
+</svg>`,
 
-// ─ CRUNCH ─
-function drawCrunch(c, w, h, t, color){
-  const phase = ping(t, .6);
-  const lift = phase * 30;
-  const cx = w*.5, floorY = h*.78;
-  const j = {
-    head: [cx,    floorY-80-lift],
-    neck: [cx,    floorY-62-lift],
-    hip:  [cx,    floorY-20],
-    kl:   [cx-22, floorY-55],
-    kr:   [cx+22, floorY-55],
-    fl:   [cx-18, floorY],
-    fr:   [cx+18, floorY],
-    al:   [cx-24, floorY-50-lift*.4],
-    ar:   [cx+24, floorY-50-lift*.4],
-  };
-  stick(c, color, j, [['head','neck'],['neck','hip'],['hip','kl'],['kl','fl'],['hip','kr'],['kr','fr'],['neck','al'],['neck','ar']], 7);
-}
+  // ─ CRUNCH ─
+  cr: (color) => `<svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:280px;max-height:240px">
+  <defs>
+    <radialGradient id="bg-cr" cx="50%" cy="70%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-cr" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="240" height="200" fill="url(#bg-cr)"/>
+  <line x1="20" y1="170" x2="220" y2="170" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .cr-upper { animation: cr-lift 1.6s ease-in-out infinite; transform-origin: 120px 140px; }
+    @keyframes cr-lift {
+      0%,100% { transform: rotate(0deg); }
+      50% { transform: rotate(-32deg); }
+    }
+    .cr-arms { animation: cr-arms 1.6s ease-in-out infinite; transform-origin: 120px 130px; }
+    @keyframes cr-arms {
+      0%,100% { transform: rotate(0deg); }
+      50% { transform: rotate(-10deg) translateY(-8px); }
+    }
+  </style>
+  <ellipse cx="130" cy="172" rx="80" ry="8" fill="${color}" opacity="0.2"/>
+  <g filter="url(#glow-cr)">
+    <!-- legs stay flat -->
+    <!-- thighs bent up -->
+    <rect x="90" y="120" width="22" height="52" rx="11" fill="${color}" transform="rotate(-45 101 136)"/>
+    <rect x="128" y="120" width="22" height="52" rx="11" fill="${color}" transform="rotate(-45 139 136)"/>
+    <!-- shins vertical -->
+    <rect x="84" y="104" width="20" height="48" rx="10" fill="${color}" transform="rotate(50 94 128)"/>
+    <rect x="122" y="104" width="20" height="48" rx="10" fill="${color}" transform="rotate(50 132 128)"/>
+    <!-- feet -->
+    <ellipse cx="84" cy="170" rx="16" ry="7" fill="${color}"/>
+    <ellipse cx="156" cy="170" rx="16" ry="7" fill="${color}"/>
+    <!-- hips/lower torso stays on ground -->
+    <rect x="94" y="120" width="52" height="24" rx="10" fill="${color}"/>
+    <!-- upper body lifts -->
+    <g class="cr-upper">
+      <!-- torso upper -->
+      <rect x="94" y="80" width="52" height="48" rx="13" fill="${color}"/>
+      <!-- head -->
+      <circle cx="120" cy="60" r="22" fill="${color}"/>
+    </g>
+    <!-- arms -->
+    <g class="cr-arms">
+      <rect x="58" y="102" width="18" height="44" rx="9" fill="${color}" transform="rotate(20 67 124)"/>
+      <rect x="164" y="102" width="18" height="44" rx="9" fill="${color}" transform="rotate(-20 173 124)"/>
+    </g>
+  </g>
+</svg>`,
 
-// ─ BURPEE ─
-function drawBurpee(c, w, h, t, color){
-  const phase4 = (t % 1); // 0..1 full cycle
-  const cx = w*.5;
-  let j;
-  if(phase4 < .25){ // stand
-    const p = ping(t*4, .5)*.2;
-    j = {head:[cx,h*.18+p*5],neck:[cx,h*.28+p*5],hip:[cx,h*.52],kl:[cx-14,h*.72],kr:[cx+14,h*.72],fl:[cx-10,h*.82],fr:[cx+10,h*.82],al:[cx-28,h*.4],ar:[cx+28,h*.4]};
-    stick(c,color,j,[['head','neck'],['neck','hip'],['hip','kl'],['kl','fl'],['hip','kr'],['kr','fr'],['neck','al'],['neck','ar']],7);
-  } else if(phase4 < .5){ // plank
-    const p2 = (phase4-.25)*4;
-    const dip = ping(t, .6)*20;
-    const y0 = h*.65+dip;
-    j={head:[cx+65,y0-16],neck:[cx+50,y0-8],hip:[cx-15,y0+5],kl:[cx-15,y0+28],kr:[cx-28,y0+28],fl:[cx+48,y0+22],fr:[cx+36,y0+22]};
-    c.fillStyle=hexA(color,.12); c.beginPath(); c.ellipse(cx,h*.82+3,70,6,0,0,Math.PI*2); c.fill();
-    stick(c,color,j,[['head','neck'],['neck','hip'],['hip','kl'],['hip','kr'],['neck','fl'],['neck','fr']],7);
-  } else if(phase4 < .75){ // jump up
-    const jmp = ping(t*2,.8)*50;
-    j={head:[cx,h*.12-jmp*.4],neck:[cx,h*.22-jmp*.4],hip:[cx,h*.52-jmp*.3],kl:[cx-20,h*.72-jmp*.2],kr:[cx+20,h*.72-jmp*.2],fl:[cx-14,h*.82-jmp*.1],fr:[cx+14,h*.82-jmp*.1],al:[cx-40,h*.32-jmp*.4],ar:[cx+40,h*.32-jmp*.4]};
-    c.fillStyle=hexA(color,.06+ping(t,1)*.1); c.beginPath(); c.ellipse(cx,h*.82+3,22,4,0,0,Math.PI*2); c.fill();
-    stick(c,color,j,[['head','neck'],['neck','hip'],['hip','kl'],['kl','fl'],['hip','kr'],['kr','fr'],['neck','al'],['neck','ar']],7);
-  } else { // land
-    const p3=ping(t*4,.5)*.15;
-    j={head:[cx,h*.18+p3*5],neck:[cx,h*.28+p3*5],hip:[cx,h*.52+p3*5],kl:[cx-14,h*.72],kr:[cx+14,h*.72],fl:[cx-10,h*.82],fr:[cx+10,h*.82],al:[cx-28,h*.4],ar:[cx+28,h*.4]};
-    stick(c,color,j,[['head','neck'],['neck','hip'],['hip','kl'],['kl','fl'],['hip','kr'],['kr','fr'],['neck','al'],['neck','ar']],7);
-  }
-}
+  // ─ BURPEE ─
+  bu: (color) => `<svg viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:240px;max-height:310px">
+  <defs>
+    <radialGradient id="bg-bu" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-bu" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="200" height="260" fill="url(#bg-bu)"/>
+  <line x1="10" y1="232" x2="190" y2="232" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .bu-all { animation: bu-jump 1.4s cubic-bezier(0.25,0.46,0.45,0.94) infinite; transform-origin: 100px 140px; }
+    @keyframes bu-jump {
+      0% { transform: translateY(0) scaleY(1); }
+      10% { transform: translateY(6px) scaleY(0.95); }
+      40% { transform: translateY(-70px) scaleY(1.05); }
+      70% { transform: translateY(-70px) scaleY(1.05); }
+      90% { transform: translateY(4px) scaleY(0.95); }
+      100% { transform: translateY(0) scaleY(1); }
+    }
+    .bu-larm { animation: bu-larm 1.4s ease-in-out infinite; transform-origin: 82px 100px; }
+    @keyframes bu-larm {
+      0%,100% { transform: rotate(10deg); }
+      40%,70% { transform: rotate(-110deg); }
+    }
+    .bu-rarm { animation: bu-rarm 1.4s ease-in-out infinite; transform-origin: 118px 100px; }
+    @keyframes bu-rarm {
+      0%,100% { transform: rotate(-10deg); }
+      40%,70% { transform: rotate(110deg); }
+    }
+    .bu-shadow { animation: bu-shadow 1.4s ease-in-out infinite; }
+    @keyframes bu-shadow {
+      0%,100% { opacity: 0.4; rx: 24; }
+      40%,70% { opacity: 0.1; rx: 18; cy: 234; }
+    }
+  </style>
+  <ellipse class="bu-shadow" cx="100" cy="234" rx="24" ry="6" fill="${color}" opacity="0.4"/>
+  <g class="bu-all" filter="url(#glow-bu)">
+    <!-- head -->
+    <circle cx="100" cy="52" r="22" fill="${color}"/>
+    <!-- torso -->
+    <rect x="80" y="76" width="40" height="52" rx="12" fill="${color}"/>
+    <!-- left arm -->
+    <rect x="58" y="80" width="18" height="44" rx="9" fill="${color}" class="bu-larm"/>
+    <!-- right arm -->
+    <rect x="124" y="80" width="18" height="44" rx="9" fill="${color}" class="bu-rarm"/>
+    <!-- left leg -->
+    <rect x="74" y="126" width="22" height="52" rx="11" fill="${color}"/>
+    <!-- right leg -->
+    <rect x="104" y="126" width="22" height="52" rx="11" fill="${color}"/>
+    <!-- feet -->
+    <ellipse cx="86" cy="232" rx="14" ry="7" fill="${color}"/>
+    <ellipse cx="114" cy="232" rx="14" ry="7" fill="${color}"/>
+  </g>
+</svg>`,
 
-// ─ MOUNTAIN CLIMBER ─
-function drawMountain(c, w, h, t, color){
-  const phase = ping(t, 1.1);
-  const cx = w*.5, y0 = h*.6;
-  const kFwd = phase * 48;
-  const j = {
-    head: [cx+68, y0-20],
-    neck: [cx+54, y0-10],
-    hip:  [cx-10, y0+8],
-    kf:   [cx+20,  y0+28-kFwd],
-    ff:   [cx+30,  y0+50-kFwd*.7],
-    kb:   [cx-32, y0+28+kFwd*.3],
-    fb:   [cx-24, y0+50+kFwd*.1],
-    al:   [cx+30, y0+12],
-    ar:   [cx+48, y0+12],
-  };
-  c.fillStyle = hexA(color,.12);
-  c.beginPath(); c.ellipse(cx+8, h*.82+3, 70, 6, 0, 0, Math.PI*2); c.fill();
-  stick(c, color, j, [['head','neck'],['neck','hip'],['hip','kf'],['kf','ff'],['hip','kb'],['kb','fb'],['neck','al'],['neck','ar']], 7);
-}
+  // ─ MOUNTAIN CLIMBER ─
+  mt: (color) => `<svg viewBox="0 0 290 180" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="max-width:330px;max-height:220px">
+  <defs>
+    <radialGradient id="bg-mt" cx="50%" cy="70%" r="55%">
+      <stop offset="0%" stop-color="${color}" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow-mt" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="290" height="180" fill="url(#bg-mt)"/>
+  <line x1="20" y1="152" x2="270" y2="152" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6,8"/>
+  <style>
+    .mt-lknee { animation: mt-lknee 0.8s ease-in-out infinite; transform-origin: 148px 128px; }
+    @keyframes mt-lknee {
+      0%,100% { transform: rotate(0deg) translateY(0); }
+      50% { transform: rotate(-55deg) translateY(-10px); }
+    }
+    .mt-rknee { animation: mt-rknee 0.8s ease-in-out infinite reverse; transform-origin: 118px 128px; }
+    @keyframes mt-rknee {
+      0%,100% { transform: rotate(0deg) translateY(0); }
+      50% { transform: rotate(-55deg) translateY(-10px); }
+    }
+    .mt-body { animation: mt-sway 2s ease-in-out infinite; transform-origin: 155px 100px; }
+    @keyframes mt-sway {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+  </style>
+  <ellipse cx="145" cy="154" rx="120" ry="8" fill="${color}" opacity="0.2"/>
+  <g filter="url(#glow-mt)">
+    <g class="mt-body">
+      <!-- head -->
+      <circle cx="244" cy="72" r="20" fill="${color}"/>
+      <!-- torso horizontal -->
+      <rect x="90" y="88" width="148" height="22" rx="11" fill="${color}"/>
+      <!-- hips -->
+      <rect x="78" y="84" width="30" height="28" rx="10" fill="${color}"/>
+      <!-- upper arm L -->
+      <rect x="202" y="98" width="18" height="34" rx="9" fill="${color}" transform="rotate(-75 211 100)"/>
+      <!-- upper arm R -->
+      <rect x="172" y="98" width="18" height="34" rx="9" fill="${color}" transform="rotate(-75 181 100)"/>
+      <!-- forearm L on ground -->
+      <rect x="198" y="120" width="16" height="32" rx="8" fill="${color}"/>
+      <!-- forearm R on ground -->
+      <rect x="168" y="120" width="16" height="32" rx="8" fill="${color}"/>
+      <!-- hands -->
+      <ellipse cx="206" cy="152" rx="12" ry="7" fill="${color}"/>
+      <ellipse cx="176" cy="152" rx="12" ry="7" fill="${color}"/>
+    </g>
+    <!-- right leg (back, extended) -->
+    <rect x="30" y="96" width="22" height="56" rx="11" fill="${color}" transform="rotate(-8 41 124)"/>
+    <ellipse cx="34" cy="152" rx="13" ry="7" fill="${color}"/>
+    <!-- left knee drives forward -->
+    <rect class="mt-lknee" x="130" y="108" width="22" height="52" rx="11" fill="${color}"/>
+    <!-- right knee (alternates) -->
+    <rect class="mt-rknee" x="100" y="108" width="22" height="52" rx="11" fill="${color}"/>
+  </g>
+</svg>`,
+};
 
 // ════════════════════════════════
 //  HOME RENDER
@@ -690,7 +956,7 @@ function startEx(id){
   document.getElementById('btn-skip').style.display='none';
 
   nav('work', true);
-  setTimeout(()=>{ initCanvas(); startAnim(ex); }, 60);
+  startAnim(ex);
 
   renderSetDots();
   renderProgDots();
